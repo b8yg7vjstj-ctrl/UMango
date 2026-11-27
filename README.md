@@ -17,8 +17,10 @@
 
 **两个界面壳共享同一个业务与界面逻辑层**：
 `UMango.Core`（业务）+ `UMango.Shell`（界面逻辑）是**平台中立**的（`net10.0`），
-WPF 壳（`net10.0-windows`）与 Avalonia 壳（`net10.0`）都消费它们，
-因此同一份实现只在 macOS/Linux 上也能跑起来（macOS 上原生的就是 Avalonia 壳）。
+WPF 壳（`net10.0-windows`）与 Avalonia 壳（`net10.0`）都消费它们 ——
+同一份实现使 macOS/Linux 上也能跑起来（那边原生的是 Avalonia 壳）。
+
+> **开发范围：当前只维护 WPF 壳。** Avalonia 壳保持可用、不继续加功能（见下文「开发范围」）。
 
 ```
 src/UMango.Core/            平台中立业务库（多目标 net10.0 + net10.0-windows，无 WPF 依赖）
@@ -26,6 +28,7 @@ src/UMango.Core/            平台中立业务库（多目标 net10.0 + net10.0-
   ├─ Download/              aria2 / eD2k / 内置 HttpClient 三引擎
   ├─ Install/               安装执行器：按下载方式拆子项、解析进度、写记录
   ├─ Terminal/              终端集成桥（原生回传，非黑底嵌入终端）
+  ├─ UI/Svg/                SVG 图标解析（平台中立路径模型）
   ├─ Animation/             缓动表 + 方向矢量策略（镜像 PCL / PCL 兼容）
   ├─ Configuration/         描述符驱动的设置体系（含迁移与容错）
   ├─ Records/               管理记录与次数记录
@@ -34,17 +37,26 @@ src/UMango.Core/            平台中立业务库（多目标 net10.0 + net10.0-
 
 src/UMango.Shell/           两壳共用的界面逻辑层（net10.0，无任何 UI 框架依赖）
   ├─ ViewModels/            可移植 ViewModel（组合根、页面逻辑、诊断页）
+  ├─ Icons/                 图标包加载器（内嵌 .svg）+ 导航 Key → 图标映射
+  ├─ Assets/IconPacks/      图标资源（lucide，ISC；两个壳共用一份）
   ├─ Localization/          界面文案真相源（纯文本 .txt）+ 语言目录 + 编排层
   └─ Services/              组合根（AppServices）与平台无关的服务
 
-src/UMango.App/             WPF 界面（外壳 + 5 个页面 + 4 套主题字典 + 动画播放器）
-src/UMango.Avalonia/        Avalonia 界面（macOS / Linux 上的原生壳）
+src/UMango.App/             WPF 界面（外壳 + 页面 + 4 套主题字典 + 动画播放器）★ 当前开发主线
+  ├─ Controls/              SvgIcon（ANSI 之外的图标渲染）、AnsiTextBlock、WaterfallPanel
+  ├─ ViewModels/            仅 WPF 用的 ViewModel（终端窗口）
+  └─ Views/                 主页/下载/进度/设置/工具 + 下载器/日志/反馈/音乐 + 终端窗口
+src/UMango.Avalonia/        Avalonia 界面（macOS / Linux；功能冻结，不再扩展）
 src/UMango.Core.Tests/      Core 测试
 src/UMango.Shell.Tests/     Shell 层测试（跨平台）
 src/UMango.App.Tests/       WPF 壳测试
 tools/XamlAudit/            XAML 静态审计工具（绑定/资源键/事件处理器/主题一致性）
 tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + 调用点实参数）
 ```
+
+> **开发范围**：项目当前**只维护 WPF 壳**（`src/UMango.App`）。
+> Avalonia 壳保持可用但不继续加功能 —— 它的存在意义是证明 Core/Shell 确实平台中立，
+> 新增能力一律落在 WPF 侧；需要改共享层时会先确认不会破坏 Avalonia 的既有行为。
 
 **`UMango.Core` 刻意不设 `UseWPF`，并多目标编译 `net10.0`。** 这不只是声明：
 `net10.0` 那一支是"平台中立"的**编译期证明** —— 一旦有人往 Core 里塞 Windows 专用 API，
@@ -63,7 +75,10 @@ tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + �
 | 搜索 / 版本列表 / 依赖解析 | 各适配器 | 单测 + 真机 |
 | **按下载方式列子项进度** | `Core/Install/InstallExecutor.cs` + `StepNames` | 单测（假 CLI 输出驱动全链路） |
 | 安装执行（真跑 CLI） | `Core/Install/` | 单测 |
+| **安装前二次确认** | `Shell/ViewModels/DownloadViewModel.cs`（`behavior.confirmBeforeInstall`） | 单测（同步/异步两种对话框宿主各一条） |
 | **终端集成桥**（原生回传，非黑底终端） | `Core/Terminal/TerminalBridge.cs` | 单测 |
+| **独立终端窗口**（输入命令 → 流式输出） | `App/Views/TerminalWindow.xaml` + `App/ViewModels/TerminalViewModel.cs` | 单测（在 macOS 上真跑 `echo`） |
+| **终端输出 ANSI 着色**（SGR 颜色/加粗，非终端模拟器） | `App/Controls/AnsiTextBlock.cs` | 进度页内联/终端区两处使用 |
 | 下载引擎：aria2 / BitTorrent / eD2k | `Core/Download/` | **真机 aria2 下载**单测 |
 | 应用列表读取（参考 UniGetUI） | Core `ListInstalledAsync` + 下载页「已安装」 | 单测 + **真机读取本机已安装包** |
 | 管理记录与次数记录 | `Core/Records/InstallRecordStore.cs` | 单测 |
@@ -72,6 +87,7 @@ tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + �
 | 动画系统（33 种缓动 + 方向镜像 + 全局切换） | `Core/Animation/` | 单测（含与 PCL 公式的定点校验） |
 | 主题：4 套 token 字典（PCL经典/Win10 Fluent × 浅/深） | `App/Themes/` | 审计工具校验四套 key 完全一致 |
 | 顶部 5 个 banner 选项卡 + 左栏菜单 + 三大金刚键 | `App/MainWindow.xaml` | 审计 + ViewModel 单测 |
+| 左栏 SVG 图标 / 悬停缩放 / 项右侧快捷按钮 | `Shell/Icons/` + `App/MainWindow.xaml` | 单测（17 个导航图标全部可解析） |
 | **两壳共用的界面逻辑层**（设置/音乐/反馈/工具/下载页） | `Shell/ViewModels/` | Shell 单测 + Avalonia 壳在 macOS 上启动验证 |
 | **界面文案真相源**（纯文本 `.txt`，两壳共用同一份） | `Shell/Localization/Languages/` | 单测 + 本地化静态审计 + `.txt↔.xaml` 一致性检查 |
 | 合规声明 | 工具页 + `THIRD-PARTY-NOTICES.md` | — |
@@ -79,44 +95,46 @@ tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + �
 ### 自动化验证
 
 ```bash
-bash scripts/xaml-audit.sh          # XAML 静态审计：绑定路径/资源键/事件处理器/四套主题一致性
-bash scripts/localization-audit.sh  # 本地化审计：语言间占位符漂移 + 调用点实参数
-dotnet test src/UMango.slnx         # 2585 项（Core 2261 + Shell 213 + App 111）
+bash scripts/xaml-audit.sh              # XAML 静态审计：绑定路径/资源键/事件处理器/四套主题一致性
+bash scripts/localization-audit.sh      # 本地化审计：语言间占位符漂移 + 调用点实参数
+bash scripts/parity-stats.sh            # 功能对照完成度（按 docs/PCL_CE_FEATURE_PARITY.md 表格统计）
+python3 scripts/sync-language-xaml.py --check   # .txt ↔ .xaml 一致性
+dotnet test src/UMango.slnx             # 2597 项（Core 2261 + Shell 221 + App 115）
 ```
 
 | 手段 | 覆盖 |
 |------|------|
 | Core 单测 2261 项 | 业务逻辑、适配器、下载引擎（含真机 aria2 下载） |
-| Shell 单测 213 项 | 可移植 ViewModel、语言目录、文案模板契约、外壳导航 |
-| App 单测 111 项 | ViewModel 逻辑、跨页面设置一致性、外壳导航、已安装列表 |
-| XAML 静态审计 | 800+ 处绑定/资源引用、四套主题键一致性、事件处理器存在性 |
-| 本地化静态审计 | 329 处文案调用点的实参数、语言间占位符漂移 |
-| **真机渲染** | ⚠️ Avalonia 壳已能在 macOS 上启动（进程级验证）；像素级渲染与交互仍待补 |
+| Shell 单测 221 项 | 可移植 ViewModel、语言目录、文案模板契约、外壳导航、图标资源 |
+| App 单测 115 项 | ViewModel 逻辑、跨页面设置一致性、外壳导航、已安装列表、终端 |
+| XAML 静态审计 | 750+ 资源键、四套主题键一致性、事件处理器存在性 |
+| 本地化静态审计 | 文案调用点的实参数、语言间占位符漂移 |
+| **真机渲染** | ⚠️ 未做：WPF 只能在 Windows 上运行，开发机是 macOS 且无录屏权限 |
 
 ### 尚未完成
 
-- **真机渲染与交互验证**：本项目在 macOS 上开发，WPF 只能在 Windows 上运行。
-  Avalonia 壳（`src/UMango.Avalonia`）已在 macOS 上**进程级**验证启动不崩，
-  但布局观感、动画手感的**像素级**验证尚未做（开发机无显示器/录屏权限）。
-- **macOS/Linux 的系统原生窗口风格**：由 Avalonia 壳承担，窗口已能创建，
-  但各页面的实际观感仍待真机确认。
-- 功能对照清单中尚未迁移的非 MC 项，见下节。
+- **WPF 真机渲染与交互验证**：本项目在 macOS 上开发，WPF 只能交叉编译、不能运行。
+  布局观感、动画手感的像素级验证需要在 Windows 上人工确认。
+- **Avalonia 壳的功能不再扩展**（见上方「开发范围」）：它保持可用，但不跟随新功能。
+- 功能对照清单里已无「未做 / 部分完成」项，见下节。
 
 ---
 
 ## 与 PCL-CE 的功能对照
 
-[`docs/PCL_CE_FEATURE_PARITY.md`](docs/PCL_CE_FEATURE_PARITY.md) 是逐项实测的对照清单（137 项功能）：
+[`docs/PCL_CE_FEATURE_PARITY.md`](docs/PCL_CE_FEATURE_PARITY.md) 是逐项实测的对照清单。
+按 `scripts/parity-stats.sh` 的口径（只统计 2.A–2.K 的功能表，状态取第 4 列）：
 
-| 类别 | 数量 | 处置 |
+| 维度 | 数量 | 说明 |
 |------|-----:|------|
-| 非 MC 功能 | 55 | **应当迁移**（多数位于 Apache-2.0 的 `PCL.Core/`） |
-| — 已完成 | 24 | 见上表 |
-| — 部分完成 | 16 | |
-| — 未做 | 15 | |
-| **MC 专属** | **78** | **不迁移**：迁移即触发重度使用义务（改名 + 开源），且与「剥离 MC」红线矛盾 |
+| 数据行总数 | 174 | 2.A–2.K 各节功能表的全部数据行 |
+| — 已完成 | 92 | 逐个给出实现文件与行号 |
+| — 不适用 | 82 | 绝大多数是 MC 专属页面，按「剥离 MC」红线不迁移 |
+| — 部分完成 / 未做 | **0 / 0** | 已无遗留项 |
+| 其中 MC 专属 | 78（另 3 项部分涉 MC） | 迁移即触发重度使用义务（改名 + 开源），与项目定位冲突 |
 
-未迁移的非 MC 项按优先级见该文档第 4 节。
+> 两个维度是独立统计的（同一行既可能「已完成」也可能「MC 专属」），不要相加。
+> 复算方式：`bash scripts/parity-stats.sh`，统计口径写在脚本头部注释里。
 
 ---
 
@@ -132,18 +150,34 @@ dotnet build "$P/src/UMango.slnx"           # 交叉编译：macOS 上可编译 
 dotnet test  "$P/src/UMango.slnx"
 bash "$P/scripts/xaml-audit.sh"
 bash "$P/scripts/localization-audit.sh"
+bash "$P/scripts/parity-stats.sh"
 
-# 跑 Avalonia 壳（macOS / Linux 原生）
+# 改了 Shell/Localization/Languages/*.txt 之后必须同步到 WPF 资源字典
+python3 "$P/scripts/sync-language-xaml.py"          # 生成
+python3 "$P/scripts/sync-language-xaml.py" --check  # 校验一致
+
+# 跑 Avalonia 壳（macOS / Linux；功能已冻结，仅用于验证共享层平台中立）
 dotnet run --project "$P/src/UMango.Avalonia"
 ```
+
+**改动前的三条约定**（都是踩过坑才写下来的）：
+
+1. **界面文案只改 `src/UMango.Shell/Localization/Languages/*.txt`**，
+   `src/UMango.App/Localization/Languages/*.xaml` 是脚本生成的派生产物，手改会被覆盖。
+2. **图标资源在 `src/UMango.Shell/Assets/IconPacks/`**（内嵌资源），
+   新增图标只需放 `.svg`，再在 `Shell/Icons/NavIconMap.cs` 里登记 Key。
+3. **共享层（Core / Shell）改动要看 Avalonia 是否受影响**：它的行为不允许被无意改变，
+   需要新的界面能力时优先用「宿主接口 + 无宿主降级」的形态（参见 `PclUiBridge.DialogHost`）。
 
 ### 已知环境约束
 
 - **WPF 运行时在 macOS 上不存在**。因此：
   - 测试工程的 `runtimeconfig` 不能要求 `Microsoft.WindowsDesktop.App`，
     否则测试宿主直接起不来 → 用 `<DisableTransitiveFrameworkReferences>` 关掉传递框架引用；
-  - App 层代码**不能有编译期的 WPF 类型引用**（哪怕包在 try/catch 里 ——
-    JIT 失败发生在方法能执行之前），需要访问 WPF 时走反射（见 `Services/AppServices.cs` 的 `UiDispatch`）。
+  - 任何可能在没有 WPF 运行时的宿主里被 JIT 的代码，都**不能有编译期的 WPF 类型引用**
+    （哪怕包在 try/catch 里 —— JIT 失败发生在方法能执行之前）。
+    需要跨壳访问 UI 线程时走反射：见 `Shell/Services/AppServices.cs` 的 `UiDispatch`
+    （取不到 Dispatcher 就退化为直接执行，因此 ViewModel 能在 macOS 上被单测覆盖）。
 - `dotnet build` 产出的 `bin/`、`obj/` 已由 `.gitignore` 全局忽略（`**/bin`、`**/obj`）。
 
 ---
@@ -152,11 +186,13 @@ dotnet run --project "$P/src/UMango.Avalonia"
 
 | 文档 | 内容 |
 |------|------|
-| [`docs/PCL_CE_FEATURE_PARITY.md`](docs/PCL_CE_FEATURE_PARITY.md) | PCL-CE 功能逐项对照与迁移状态（137 项，实测） |
+| [`docs/PCL_CE_FEATURE_PARITY.md`](docs/PCL_CE_FEATURE_PARITY.md) | PCL-CE 功能逐项对照与迁移状态（174 行，实测） |
 | [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) | 许可证与合规（含重度使用义务 B5–B9） |
 | [`docs/DESIGN_UI_DOTNET.md`](docs/DESIGN_UI_DOTNET.md) | UI 层规格（多 Agent 并行的契约） |
+| [`docs/DESIGN_PCL_CE.md`](docs/DESIGN_PCL_CE.md) | 从左栏项高、留白到圆角的 PCL 设计数值提取 |
 | [`docs/XAML_AUDIT.md`](docs/XAML_AUDIT.md) | XAML 审计工具的原理、能力与不覆盖范围 |
 | [`docs/ANIMATION.md`](docs/ANIMATION.md) | 动画设计 |
+| [`docs/APP_MANIFEST.md`](docs/APP_MANIFEST.md) | 应用清单/打包相关说明 |
 
 ### 已废弃文档
 
