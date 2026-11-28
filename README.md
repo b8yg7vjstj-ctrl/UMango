@@ -2,14 +2,23 @@
 
 跨平台**包管理器图形界面**。用图形界面管理 `npm` / `pnpm` / `git` / `scoop` / `winget` / `Homebrew`。
 
-交互设计对标 PCL-CE（仅观察其交互与设计数值），业务代码自研；
-所复用的 PCL-CE 代码严格限于 **Apache-2.0 的 `PCL.Core/`**，逐文件标注来源与变更。
+交互设计对标 PCL-CE，业务代码自研。所采用的 PCL-CE 代码逐文件标注了来源与变更，分两类：
 
-> **后端完全不含 Minecraft 逻辑。** 这不只是架构取向 —— 它同时承担合规功能：
-> 《PCL 存储库合理使用指南》把"启动或下载 Java 版 Minecraft、下载或管理 Mod"
-> 明确列为「重度使用」情形，而重度使用会强制要求**改名**（名称须以 `Plain Craft Launcher (PCL)` 开头）
-> 与**公开源代码**。软件与 PCL「实质功能零重叠」是项目留在「轻度使用」的基石。
-> 详见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。
+- **`PCL.Core/`（Apache-2.0）** —— 提示/对话框契约、动画 API、配置与网络基础设施等，可安全复用；
+- **`Plain Craft Launcher 2/`（《PCL 分发有限许可》，受限层）** —— 目前是
+  `src/UMango.App/Pcl/ModAnimation.cs` 一处逐字采用（上游 1517 行动画引擎；
+  它依赖 WPF 类型，无法放进平台中立的 Core），文件头已声明其许可与全部采用改动。
+
+> 受限层采用的合规影响（是否构成指南所称的「重度使用」、进而触发改名/开源义务）
+> 见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) §4，README 不复述结论。
+
+> **后端完全不含 Minecraft 逻辑。** 这不只是架构取向 —— 它同时是合规前提：
+> 《PCL 存储库合理使用指南》把"启动或下载 Java 版 Minecraft、下载或管理 Mod"列为「重度使用」，
+> 重度使用会强制要求**改名**（名称须以 `Plain Craft Launcher (PCL)` 开头）与**公开源代码**。
+>
+> 注意指南把「基于本存储库进行修改」也归入该区间 —— 所以上面提到的受限层逐字采用
+> 不能因为"功能不重叠"就自动豁免，每一处都需单独评估。这不是法律结论，
+> 完整义务清单与项目当前立场见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) §4。
 
 ---
 
@@ -59,7 +68,7 @@ tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + �
 scripts/                    构建/审计/同步脚本（见下文「脚本速查」，注意区分遗留脚本）
 docs/                       设计与对照文档（见文末「文档」表）
 
-specs/                      工作区杂项记录（未纳入版本库，不属于 UMango，勿据此改代码）
+specs/                      工作区杂项记录（不属于本项目，请勿提交）
 ui/ core/ native/           ⚠️ 第一版（Flutter + Rust + C++）的残留源码，已废弃、不要在其上开发
 ```
 
