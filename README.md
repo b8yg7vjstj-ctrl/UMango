@@ -43,7 +43,7 @@ src/UMango.Shell/           两壳共用的界面逻辑层（net10.0，无任何
   └─ Services/              组合根（AppServices）与平台无关的服务
 
 src/UMango.App/             WPF 界面（外壳 + 页面 + 4 套主题字典 + 动画播放器）★ 当前开发主线
-  ├─ Controls/              SvgIcon（ANSI 之外的图标渲染）、AnsiTextBlock、WaterfallPanel
+  ├─ Controls/              SvgIcon（SVG 图标）、AnsiTextBlock（ANSI 着色）、WaterfallPanel
   ├─ ViewModels/            仅 WPF 用的 ViewModel（终端窗口）
   └─ Views/                 主页/下载/进度/设置/工具 + 下载器/日志/反馈/音乐 + 终端窗口
 src/UMango.Avalonia/        Avalonia 界面（macOS / Linux；功能冻结，不再扩展）
@@ -52,6 +52,7 @@ src/UMango.Shell.Tests/     Shell 层测试（跨平台）
 src/UMango.App.Tests/       WPF 壳测试
 tools/XamlAudit/            XAML 静态审计工具（绑定/资源键/事件处理器/主题一致性）
 tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + 调用点实参数）
+specs/                      工作区杂项记录（未纳入版本库，不属于 UMango，勿据此改代码）
 ```
 
 > **开发范围**：项目当前**只维护 WPF 壳**（`src/UMango.App`）。
@@ -84,7 +85,7 @@ tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + �
 | 管理记录与次数记录 | `Core/Records/InstallRecordStore.cs` | 单测 |
 | 系统判断 | `Core/Platform/SystemInfo.cs` | 单测 |
 | 设置体系（描述符驱动、可迁移、容错） | `Core/Configuration/` | 单测 |
-| 动画系统（33 种缓动 + 方向镜像 + 全局切换） | `Core/Animation/` | 单测（含与 PCL 公式的定点校验） |
+| 动画系统（31 种缓动 + 方向镜像 + 全局切换） | `Core/Animation/` | 单测（含与 PCL 公式的定点校验） |
 | 主题：4 套 token 字典（PCL经典/Win10 Fluent × 浅/深） | `App/Themes/` | 审计工具校验四套 key 完全一致 |
 | 顶部 5 个 banner 选项卡 + 左栏菜单 + 三大金刚键 | `App/MainWindow.xaml` | 审计 + ViewModel 单测 |
 | 左栏 SVG 图标 / 悬停缩放 / 项右侧快捷按钮 | `Shell/Icons/` + `App/MainWindow.xaml` | 单测（17 个导航图标全部可解析） |
@@ -107,16 +108,17 @@ dotnet test src/UMango.slnx             # 2597 项（Core 2261 + Shell 221 + App
 | Core 单测 2261 项 | 业务逻辑、适配器、下载引擎（含真机 aria2 下载） |
 | Shell 单测 221 项 | 可移植 ViewModel、语言目录、文案模板契约、外壳导航、图标资源 |
 | App 单测 115 项 | ViewModel 逻辑、跨页面设置一致性、外壳导航、已安装列表、终端 |
-| XAML 静态审计 | 750+ 资源键、四套主题键一致性、事件处理器存在性 |
-| 本地化静态审计 | 文案调用点的实参数、语言间占位符漂移 |
+| XAML 静态审计 | 22 个 XAML 文件、751 个资源键、四套主题键一致性、事件处理器存在性 |
+| 本地化静态审计 | 345 个文案调用点的实参数、614 键在 zh-CN/en-US 间的占位符漂移 |
 | **真机渲染** | ⚠️ 未做：WPF 只能在 Windows 上运行，开发机是 macOS 且无录屏权限 |
 
 ### 尚未完成
 
 - **WPF 真机渲染与交互验证**：本项目在 macOS 上开发，WPF 只能交叉编译、不能运行。
   布局观感、动画手感的像素级验证需要在 Windows 上人工确认。
-- **Avalonia 壳的功能不再扩展**（见上方「开发范围」）：它保持可用，但不跟随新功能。
-- 功能对照清单里已无「未做 / 部分完成」项，见下节。
+- **Avalonia 壳不跟随新功能**（见上方「开发范围」）：它保持可用，但新能力只落在 WPF 侧。
+
+除此之外，功能对照清单里已无「未做 / 部分完成」项（见下节）。
 
 ---
 
@@ -158,7 +160,13 @@ python3 "$P/scripts/sync-language-xaml.py" --check  # 校验一致
 
 # 跑 Avalonia 壳（macOS / Linux；功能已冻结，仅用于验证共享层平台中立）
 dotnet run --project "$P/src/UMango.Avalonia"
+
+# 跑 WPF 壳只能在 Windows 上：
+#   dotnet run --project src\UMango.App
 ```
+
+> 本机是 macOS，所以「构建通过」只证明 WPF 壳能编译，**不证明界面观感正确** ——
+> 涉及布局/动画/交互的改动，需要到 Windows 上人工看一眼。
 
 **改动前的三条约定**（都是踩过坑才写下来的）：
 
@@ -192,7 +200,7 @@ dotnet run --project "$P/src/UMango.Avalonia"
 | [`docs/DESIGN_PCL_CE.md`](docs/DESIGN_PCL_CE.md) | 从左栏项高、留白到圆角的 PCL 设计数值提取 |
 | [`docs/XAML_AUDIT.md`](docs/XAML_AUDIT.md) | XAML 审计工具的原理、能力与不覆盖范围 |
 | [`docs/ANIMATION.md`](docs/ANIMATION.md) | 动画设计 |
-| [`docs/APP_MANIFEST.md`](docs/APP_MANIFEST.md) | 应用清单/打包相关说明 |
+| [`docs/APP_MANIFEST.md`](docs/APP_MANIFEST.md) | `app.manifest` 的结构约束（真机踩坑记录：为什么必须保持极简） |
 
 ### 已废弃文档
 
