@@ -35,3 +35,9 @@ local.properties
 # 测试结果
 **/TestResults/
 *.trx
+
+# ---- 发布产物（单文件 exe 等，体积大且可重生成） ----
+# dist/ 放在项目内是为了让 OneDrive 把它同步到其他机器（例如 Windows 上直接双击）；
+# artifacts/ 是历次打包的中间产物（几百 MB），两者都不该进版本库。
+/dist/
+/artifacts/

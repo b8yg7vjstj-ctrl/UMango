@@ -386,27 +386,79 @@ internal static class Program
 [STAThread]
 public static void Main(string[] args)
 {
-    if (UpdateCommandLine.IsUpdateCommand(args))
+    // 启动兜底：WinExe 没有控制台，未捕获异常会让进程**静默退出** ——
+    // 用户看到的只是"双击没反应"，没有任何线索可查（真机实测过这种情况）。
+    // 因此这里捕获一切启动期异常，落一份文本日志再弹窗告知路径，
+    // 而不是让它无声无息地消失。
+    try
     {
-        RunUpdateHelper(args);
-        return;
+        if (UpdateCommandLine.IsUpdateCommand(args))
+        {
+            RunUpdateHelper(args);
+            return;
+        }
+
+        // 命令行模式：只跑命令、只打印结果，**不开主窗口**。
+        //
+        // 为什么在 new App() 之前分流：new App() 会拖进全部 WPF 资源、
+        // 建主窗口、抢单实例锁。`umango search vite` 是个纯查询，
+        // 不该在用户机器上弹出一个界面，也不该因为「已经开着一个 UMango」
+        // 就把命令行请求踢到已有实例去。
+        if (UmangoCommandLine.TryParse(args, out _))
+        {
+            RunCli(args);
+            return;
+        }
+
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
+    catch (Exception ex)
+    {
+        ReportStartupCrash(ex);
+    }
+}
+
+/// <summary>
+/// 启动期未处理异常的兜底：写日志文件 + 弹窗给出路径。
+///
+/// <para>
+/// **不依赖 Log 系统**：崩溃很可能就发生在日志初始化之前（甚至日志目录都不可写），
+/// 所以这里直接拼一个最小路径、用最朴素的 File.AppendAllText 落盘。
+/// </para>
+/// </summary>
+private static void ReportStartupCrash(Exception ex)
+{
+    string path;
+    try
+    {
+        // 与正式日志同目录（%AppData%\UMango\logs 或 ~/.config/umango/logs），
+        // 让用户只要会找日志就能找到它。
+        var directory = UMango.Core.Platform.AppPaths.Current.LogsDirectory;
+        Directory.CreateDirectory(directory);
+        path = Path.Combine(directory, $"startup-crash-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+        File.WriteAllText(path, $"{DateTime.Now:O}{Environment.NewLine}{ex}");
+    }
+    catch (Exception)
+    {
+        path = "(日志目录不可写)";
     }
 
-    // 命令行模式：只跑命令、只打印结果，**不开主窗口**。
-    //
-    // 为什么在 new App() 之前分流：new App() 会拖进全部 WPF 资源、
-    // 建主窗口、抢单实例锁。`umango search vite` 是个纯查询，
-    // 不该在用户机器上弹出一个界面，也不该因为「已经开着一个 UMango」
-    // 就把命令行请求踢到已有实例去。
-    if (UmangoCommandLine.TryParse(args, out _))
+    try
     {
-        RunCli(args);
-        return;
+        System.Windows.MessageBox.Show(
+            $"UMango 启动失败：{ex.GetType().Name}{Environment.NewLine}{Environment.NewLine}" +
+            $"{ex.Message}{Environment.NewLine}{Environment.NewLine}" +
+            $"详细信息已写入：{path}",
+            "UMango 启动失败",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
     }
-
-    var app = new App();
-    app.InitializeComponent();
-    app.Run();
+    catch (Exception)
+    {
+        // 连弹窗都起不来（极端环境）：只能放弃，但日志若写成功仍有据可查
+    }
 }
 
 /// <summary>
