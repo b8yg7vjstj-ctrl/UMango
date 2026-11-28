@@ -159,7 +159,8 @@ dotnet test src/UMango.slnx             # 2597 项（Core 2261 + Shell 221 + App
 | 终端 | 新增独立终端窗口（输入命令 → 流式输出，支持停止 / 过滤 / 导出到桌面）；进度页终端区接入 ANSI 着色，并补了关键字过滤与完整导出 |
 | 左栏 | 接入 lucide SVG 图标、悬停缩放动画、项右侧快捷按钮（首个落地动作：日志项的「打开日志目录」） |
 | 工程 | 图标资源与加载器上移到 `UMango.Shell`（两壳共用一份）；Shell 测试用模块初始化器把数据目录重定向到临时目录，避免测试写入落到真实 `settings.json` |
-| 文档 | README 按代码实况逐项校准：测试数、功能对照口径、下载引擎清单、许可范围、脚本速查 |
+| Windows 分发 | 单文件自包含发布（`dist/win-x64/UMango.exe`，约 73 MB，免装 .NET）；修掉 `OnStartup` 里 `ConfigureAwait(false)` 导致主窗口可能在非 UI 线程创建的隐患；`Main` 加启动期崩溃兜底（弹窗 + `startup-crash-*.log`） |
+| 文档 | README 按代码实况逐项校准：测试数、功能对照口径、下载引擎清单、许可范围、脚本速查、单文件发布 |
 
 功能对照清单已无「部分完成 / 未做」项，剩下的都是需要外部条件或需要决策的事。
 
@@ -251,12 +252,14 @@ dotnet run --project "$P/src/UMango.Avalonia"
 
 ```bash
 export PATH="$HOME/.dotnet:$PATH"
-dotnet publish src/UMango.App -c Release -r win-x64 \
-  -o "$HOME/Library/Caches/umango-publish/win-x64"
+dotnet publish src/UMango.App -c Release -r win-x64 -o dist/win-x64
 ```
 
 产物只有一个 `UMango.exe`（约 73 MB，**自包含 .NET 10 Desktop Runtime**）——
 拷到 Windows 双击就能跑，不需要预装 .NET、也不需要旁边的 DLL。
+
+输出放在项目内的 `dist/`（已被 `.gitignore` 忽略，不进版本库），
+是为了借 OneDrive 把它同步到 Windows 机器上直接双击。
 
 | 为什么这样配 | 说明 |
 |-------------|------|
@@ -267,10 +270,12 @@ dotnet publish src/UMango.App -c Release -r win-x64 \
 这些属性写在 `UMango.App.csproj` 里，但带 `Condition="'$(RuntimeIdentifier)' != ''"` ——
 普通的 `dotnet build` / `dotnet test` 不带 RID，因此完全不受影响。
 
-发布目录里还会带两个 `.pdb`（来自 Core/Shell 工程），**分发时不用带**，只拷 `UMango.exe`。
+发布目录里可能带 `.pdb`（来自 Core/Shell 工程），**分发时不用带**，只拷 `UMango.exe`。
 首次启动会比常驻运行慢几秒（单文件要自解压到临时目录），之后正常。
 
-若在 Windows 上仍然打不开，先看日志：`%AppData%\UMango\logs\`（启动阶段的错误都记在那里）。
+**打不开时怎么查**：`Main` 对启动期异常做了兜底 —— 崩溃会弹窗给出原因，
+并把完整堆栈写到 `%AppData%\UMango\logs\startup-crash-<时间>.log`。
+若连弹窗都没有（进程在更早阶段就退了），看同目录下的常规日志。
 
 ### 已知环境约束
 
