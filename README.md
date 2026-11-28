@@ -23,6 +23,8 @@ WPF 壳（`net10.0-windows`）与 Avalonia 壳（`net10.0`）都消费它们 —
 > **开发范围：当前只维护 WPF 壳。** Avalonia 壳保持可用、不继续加功能（见下文「开发范围」）。
 
 ```
+（以下仅列主要目录，不是完整清单）
+
 src/UMango.Core/            平台中立业务库（多目标 net10.0 + net10.0-windows，无 WPF 依赖）
   ├─ PackageManagers/       六个包源适配器 + 注册表 + 能力声明
   ├─ Download/              aria2 / eD2k / 内置 HttpClient 三引擎
@@ -40,6 +42,8 @@ src/UMango.Shell/           两壳共用的界面逻辑层（net10.0，无任何
   ├─ Icons/                 图标包加载器（内嵌 .svg）+ 导航 Key → 图标映射
   ├─ Assets/IconPacks/      图标资源（lucide，ISC；两个壳共用一份）
   ├─ Localization/          界面文案真相源（纯文本 .txt）+ 语言目录 + 编排层
+  ├─ Capabilities/          壳能力接口（剪贴板/灰度/音频输出等由各壳注入）
+  ├─ Theming/               主题状态机（跨壳共用，画刷由各壳解析）
   └─ Services/              组合根（AppServices）与平台无关的服务
 
 src/UMango.App/             WPF 界面（外壳 + 页面 + 4 套主题字典 + 动画播放器）★ 当前开发主线
@@ -52,7 +56,11 @@ src/UMango.Shell.Tests/     Shell 层测试（跨平台）
 src/UMango.App.Tests/       WPF 壳测试
 tools/XamlAudit/            XAML 静态审计工具（绑定/资源键/事件处理器/主题一致性）
 tools/LocalizationAudit/    本地化占位符审计工具（语言间漂移 + 调用点实参数）
+scripts/                    构建/审计/同步脚本（见下文「脚本速查」，注意区分遗留脚本）
+docs/                       设计与对照文档（见文末「文档」表）
+
 specs/                      工作区杂项记录（未纳入版本库，不属于 UMango，勿据此改代码）
+ui/ core/ native/           ⚠️ 第一版（Flutter + Rust + C++）的残留源码，已废弃、不要在其上开发
 ```
 
 > **开发范围**：项目当前**只维护 WPF 壳**（`src/UMango.App`）。
@@ -177,6 +185,22 @@ dotnet run --project "$P/src/UMango.Avalonia"
 3. **共享层（Core / Shell）改动要看 Avalonia 是否受影响**：它的行为不允许被无意改变，
    需要新的界面能力时优先用「宿主接口 + 无宿主降级」的形态（参见 `PclUiBridge.DialogHost`）。
 
+### 脚本速查
+
+`scripts/` 里混有第一版（Flutter + Rust + C++）的遗留脚本，**用错会白跑几十分钟**，所以分开列：
+
+| 脚本 | 用途 | 状态 |
+|------|------|------|
+| `xaml-audit.sh` | XAML 静态审计（资源键/事件处理器/主题一致性） | 常用 |
+| `localization-audit.sh` | 语言间占位符漂移 + 调用点实参数 | 常用 |
+| `sync-language-xaml.py [--check]` | `.txt` 真相源 → WPF `.xaml` 资源字典 | 改文案后必跑 |
+| `parity-stats.sh` | 按对照文档的表格统计完成度 | 常用 |
+| `sync-theme-tokens.py` | WPF token 字典 → Avalonia token 字典（WPF 侧是权威定义） | 改主题时跑 |
+| `compare_screenshots.py` | 截图与 PCL-CE 参照数值比对（需 ffmpeg） | 需真实截图 |
+| `convert-lang-xaml-to-txt.py` | 一次性迁移：把 WPF 语言字典转成 Shell 的 `.txt` | 历史工具 |
+| `build.sh`、`env.sh` | **第一版的 Rust/Flutter 构建入口** | 已废弃，勿用 |
+| `_vm_ps.ps1` | Windows 事件日志排查（SideBySide/崩溃） | 排障用 |
+
 ### 已知环境约束
 
 - **WPF 运行时在 macOS 上不存在**。因此：
@@ -202,8 +226,18 @@ dotnet run --project "$P/src/UMango.Avalonia"
 | [`docs/ANIMATION.md`](docs/ANIMATION.md) | 动画设计 |
 | [`docs/APP_MANIFEST.md`](docs/APP_MANIFEST.md) | `app.manifest` 的结构约束（真机踩坑记录：为什么必须保持极简） |
 
-### 已废弃文档
+### 已废弃文档与源码
 
 `docs/ARCHITECTURE.md`、`docs/ROADMAP.md`、`docs/PROGRESS.md`、`docs/SCREENSHOT_CHECK.md`
 描述的是**已废弃的第一版（Flutter + Rust + C++）**，保留仅作历史参考。
-相关代码在 `ui/`、`core/`、`native/`，**不要在其上继续开发**。
+对应源码在根目录的 `ui/`、`core/`、`native/`，**不要在其上继续开发**。
+它们的构建入口 `scripts/build.sh` / `scripts/env.sh` 同样已废弃（见「脚本速查」）。
+
+---
+
+## 许可证
+
+- **本项目自身的许可尚未声明**（仓库里没有 `LICENSE` 文件）。
+- 所采用的第三方代码与资源（PCL.Core 的 Apache-2.0 部分、lucide 图标 ISC、
+  NAudio MIT 等）逐项列在 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)，
+  其中也写明了与 PCL 的「轻度使用」合规边界。
