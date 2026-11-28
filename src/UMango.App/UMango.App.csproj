@@ -9,6 +9,26 @@
          必须显式指定入口点，否则 CS0017「程序定义了多个入口点」。 -->
     <StartupObject>UMango.App.Program</StartupObject>
   </PropertyGroup>
+
+  <!-- ==================== Windows 单文件发布 ====================
+       仅在显式指定 RID 时生效（dotnet publish -c Release -r win-x64），
+       普通的 dotnet build / dotnet test 不带 RID，因此完全不受影响。
+
+       为什么自包含：用户机器不一定装了 .NET 10 Desktop Runtime，
+       框架依赖的单文件仍然双击报「需要安装 .NET」。
+       体积换可用性：单文件约 150 MB（压缩后），拷一个 exe 就能跑。 -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- WPF 依赖原生 DLL（PresentationNative、D3DCompiler_47_cor3 等）。
+         不随单文件解压就会在启动时报"找不到 xxx.dll"。 -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- WPF 不支持裁剪：显式关掉，避免有人误开后在运行期炸 -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- 显式引用 CommunityToolkit.Mvvm 的原因（版本与 UMango.Core 保持一致，不引入新依赖）：
          NuGet 的 PackageReference 默认 PrivateAssets 含 analyzers，所以 Core 里的这个包

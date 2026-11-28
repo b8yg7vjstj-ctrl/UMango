@@ -97,6 +97,9 @@ ui/ core/ native/           第一版的残留源码（Flutter + Rust + C++）�
 **运行前提**：.NET 10 SDK（WPF 壳还需 Windows）。各包源只在你本机装了对应 CLI 时才可用 ——
 缺失的源默认被自动隐藏，不会报错；想排查为什么某个源不可用，到设置页打开「显示当前平台不支持的包源」。
 
+如果只是想在 Windows 上试用，用**单文件版**更省事：一个 `UMango.exe` 自带运行时，双击即可，
+不需要预装 .NET（见下文「发布 Windows 单文件版」）。
+
 ---
 
 ## 当前状态
@@ -241,6 +244,33 @@ dotnet run --project "$P/src/UMango.Avalonia"
 | `convert-lang-xaml-to-txt.py` | 一次性迁移：把 WPF 语言字典转成 Shell 的 `.txt` | 历史工具 |
 | `build.sh`、`env.sh` | **第一版的 Rust/Flutter 构建入口** | 已废弃，勿用 |
 | `_vm_ps.ps1` | Windows 事件日志排查（SideBySide/崩溃） | 排障用 |
+
+### 发布 Windows 单文件版
+
+在 macOS 上交叉发布即可（无需 Windows 机器）：
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet publish src/UMango.App -c Release -r win-x64 \
+  -o "$HOME/Library/Caches/umango-publish/win-x64"
+```
+
+产物只有一个 `UMango.exe`（约 73 MB，**自包含 .NET 10 Desktop Runtime**）——
+拷到 Windows 双击就能跑，不需要预装 .NET、也不需要旁边的 DLL。
+
+| 为什么这样配 | 说明 |
+|-------------|------|
+| `SelfContained` | 用户机器不一定装了 .NET 10 Desktop Runtime；框架依赖的单文件仍会提示"需要安装 .NET" |
+| `IncludeNativeLibrariesForSelfExtract` | WPF 依赖 `PresentationNative`、`D3DCompiler_47_cor3` 等原生 DLL，不随单文件解压就会启动即报"找不到 xxx.dll" |
+| `PublishTrimmed=false` | **WPF 不支持裁剪**，开了会在运行期炸（配置里显式关掉） |
+
+这些属性写在 `UMango.App.csproj` 里，但带 `Condition="'$(RuntimeIdentifier)' != ''"` ——
+普通的 `dotnet build` / `dotnet test` 不带 RID，因此完全不受影响。
+
+发布目录里还会带两个 `.pdb`（来自 Core/Shell 工程），**分发时不用带**，只拷 `UMango.exe`。
+首次启动会比常驻运行慢几秒（单文件要自解压到临时目录），之后正常。
+
+若在 Windows 上仍然打不开，先看日志：`%AppData%\UMango\logs\`（启动阶段的错误都记在那里）。
 
 ### 已知环境约束
 

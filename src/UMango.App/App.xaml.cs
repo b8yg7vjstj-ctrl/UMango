@@ -103,8 +103,12 @@ public partial class App : Application
         // 必要性：用户重复双击 EXE（或启动器/快捷方式连点）会产生第二个进程，
         // 真机日志实测过 500ms 内两次「UMango 启动」（双窗口、双份日志、双套探测）。
         // 锁文件在退出时删除（见 SingleInstanceService.DisposeAsync），崩溃后不会残留误判。
-        _isFirstInstance = await Services.SingleInstanceService.TryStartAsync(ActivateExistingWindowAsync)
-            .ConfigureAwait(false);
+        //
+        // **不能加 ConfigureAwait(false)**：OnStartup 是 async void，
+        // 一旦在线程池线程上继续，后面的 base.OnStartup(e) 就会在非 UI 线程创建主窗口 ——
+        // WPF 要求创建窗口的线程必须是 STA 且持有消息泵，否则窗口不会出现（表现为"双击没反应"）。
+        // 这条路径在 macOS 上永远跑不到（没有 WPF 运行时），所以只能靠这条注释守住。
+        _isFirstInstance = await Services.SingleInstanceService.TryStartAsync(ActivateExistingWindowAsync);
         if (!_isFirstInstance)
         {
             Log.Flush();
