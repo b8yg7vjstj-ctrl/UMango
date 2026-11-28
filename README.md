@@ -29,8 +29,6 @@
 WPF 壳（`net10.0-windows`）与 Avalonia 壳（`net10.0`）都消费它们 ——
 同一份实现使 macOS/Linux 上也能跑起来（那边原生的是 Avalonia 壳）。
 
-> **开发范围：当前只维护 WPF 壳。** Avalonia 壳保持可用、不继续加功能（见下文「开发范围」）。
-
 ```
 （以下仅列主要目录，不是完整清单）
 
@@ -55,7 +53,7 @@ src/UMango.Shell/           两壳共用的界面逻辑层（net10.0，无任何
   ├─ Theming/               主题状态机（跨壳共用，画刷由各壳解析）
   └─ Services/              组合根（AppServices）与平台无关的服务
 
-src/UMango.App/             WPF 界面（外壳 + 页面 + 4 套主题字典 + 动画播放器）★ 当前开发主线
+src/UMango.App/             WPF 界面（外壳 + 页面 + 4 套主题字典 + 动画播放器）— 当前开发主线
   ├─ Controls/              SvgIcon（SVG 图标）、AnsiTextBlock（ANSI 着色）、WaterfallPanel
   ├─ ViewModels/            仅 WPF 用的 ViewModel（终端窗口）
   └─ Views/                 主页/下载/进度/设置/工具 + 下载器/日志/反馈/音乐 + 终端窗口
@@ -69,7 +67,7 @@ scripts/                    构建/审计/同步脚本（见下文「脚本速�
 docs/                       设计与对照文档（见文末「文档」表）
 
 specs/                      工作区杂项记录（不属于本项目，请勿提交）
-ui/ core/ native/           ⚠️ 第一版（Flutter + Rust + C++）的残留源码，已废弃、不要在其上开发
+ui/ core/ native/           第一版的残留源码（Flutter + Rust + C++），已废弃、不要在其上开发
 ```
 
 > **开发范围**：项目当前**只维护 WPF 壳**（`src/UMango.App`）。
@@ -107,16 +105,16 @@ ui/ core/ native/           ⚠️ 第一版（Flutter + Rust + C++）的残留�
 
 | 能力 | 实现位置 | 验证方式 |
 |------|---------|---------|
-| 六个包源适配器（含新增 Homebrew） | `Core/PackageManagers/Adapters/` | 单测 + npm/pnpm/brew **真机验证** |
+| 六个包源适配器 | `Core/PackageManagers/Adapters/` | 单测 + npm/pnpm/brew **真机验证**（winget/scoop 只能在 Windows 验） |
 | 平台门控（不支持的平台不执行 CLI） | `Core/PackageManagers/CliPackageManagerBase.cs` | 单测（macOS 上对 winget/scoop 断言） |
-| 搜索 / 版本列表 / 依赖解析 | 各适配器 | 单测 + 真机 |
+| 搜索 / 版本列表 / 依赖解析 | 各适配器 | 单测 + 真机（npm/pnpm/brew/git） |
 | **按下载方式列子项进度** | `Core/Install/InstallExecutor.cs` + `StepNames` | 单测（假 CLI 输出驱动全链路） |
 | 安装执行（真跑 CLI） | `Core/Install/` | 单测 |
 | **安装前二次确认** | `Shell/ViewModels/DownloadViewModel.cs`（`behavior.confirmBeforeInstall`） | 单测（同步/异步两种对话框宿主各一条） |
 | **终端集成桥**（原生回传，非黑底终端） | `Core/Terminal/TerminalBridge.cs` | 单测 |
 | **独立终端窗口**（输入命令 → 流式输出） | `App/Views/TerminalWindow.xaml` + `App/ViewModels/TerminalViewModel.cs` | 单测（在 macOS 上真跑 `echo`） |
 | **终端输出 ANSI 着色**（SGR 颜色/加粗，非终端模拟器） | `App/Controls/AnsiTextBlock.cs` | 进度页内联/终端区两处使用 |
-| 下载引擎：aria2 / BitTorrent / eD2k | `Core/Download/` | **真机 aria2 下载**单测 |
+| 下载引擎：aria2 / eD2k / 内置 HttpClient | `Core/Download/` | aria2 **真机下载**单测；eD2k 仅检测与降级路径实测，**投递未真机验证**（本机无 amule/mldonkey） |
 | 应用列表读取（参考 UniGetUI） | Core `ListInstalledAsync` + 下载页「已安装」 | 单测 + **真机读取本机已安装包** |
 | 管理记录与次数记录 | `Core/Records/InstallRecordStore.cs` | 单测 |
 | 系统判断 | `Core/Platform/SystemInfo.cs` | 单测 |
@@ -146,7 +144,7 @@ dotnet test src/UMango.slnx             # 2597 项（Core 2261 + Shell 221 + App
 | App 单测 115 项 | ViewModel 逻辑、跨页面设置一致性、外壳导航、已安装列表、终端 |
 | XAML 静态审计 | 22 个 XAML 文件、751 个资源键、四套主题键一致性、事件处理器存在性 |
 | 本地化静态审计 | 345 个文案调用点的实参数、614 键在 zh-CN/en-US 间的占位符漂移 |
-| **真机渲染** | ⚠️ 未做：WPF 只能在 Windows 上运行，开发机是 macOS 且无录屏权限 |
+| **真机渲染** | 未做：WPF 只能在 Windows 上运行，开发机是 macOS |
 
 ### 尚未完成
 
@@ -266,6 +264,6 @@ dotnet run --project "$P/src/UMango.Avalonia"
 ## 许可证
 
 - **本项目自身的许可尚未声明**（仓库里没有 `LICENSE` 文件）。
-- 所采用的第三方代码与资源（PCL.Core 的 Apache-2.0 部分、lucide 图标 ISC、
-  NAudio MIT 等）逐项列在 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)，
-  其中也写明了与 PCL 的「轻度使用」合规边界。
+- 所采用的第三方代码与资源（`PCL.Core/` 的 Apache-2.0 部分、受限层的 `ModAnimation.cs`、
+  lucide 图标 ISC、NAudio MIT 等）逐项列在 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)；
+  与 PCL 相关的义务清单（B1–B9）也在该文件 §4。
